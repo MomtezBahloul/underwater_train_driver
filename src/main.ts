@@ -37,13 +37,30 @@ function renderChapterSections(): void {
         extraBlock = `<p class="chapter-body">${ch.body}</p>`;
       }
 
+      if (ch.highlights && ch.highlights.length > 0) {
+        extraBlock += `
+          <ul class="chapter-highlights chapter-meta">
+            ${ch.highlights
+              .map(
+                (item) => `
+              <li>
+                <span class="hl-tag">${item.tag}</span>
+                <span class="hl-text">${item.text}</span>
+              </li>
+            `
+              )
+              .join('')}
+          </ul>
+        `;
+      }
+
       if (ch.fact && !isHero) {
         extraBlock += `<p class="chapter-fact chapter-meta">${ch.fact}</p>`;
       }
 
       if (ch.trainingSteps && ch.trainingSteps.length > 0) {
         extraBlock += `
-          <ol class="city-steps-rail chapter-meta" aria-label="Driver certification steps">
+          <ol class="city-steps-rail chapter-meta" aria-label="Étapes d'une mission sous-marine">
             ${ch.trainingSteps
               .map(
                 (step, i) => `
@@ -65,6 +82,18 @@ function renderChapterSections(): void {
             <p>${ch.compensationCard.salary}</p>
             <p>${ch.compensationCard.schedule} · ${ch.compensationCard.perks}</p>
           </div>
+        `;
+      }
+
+      if (ch.dossierSection !== undefined) {
+        extraBlock += `
+          <button
+            type="button"
+            class="chapter-dossier-btn chapter-meta"
+            data-open-dossier="${ch.dossierSection}"
+          >
+            Lire la section complète →
+          </button>
         `;
       }
 
@@ -91,10 +120,10 @@ function renderChapterSections(): void {
                 <span>${SITE_CONFIG.hud.replayLabel}</span>
               </button>
             </div>
-            <button type="button" id="open-quiz-btn" class="quiz-link-btn">
-              ${SITE_CONFIG.hud.quizButton} (3 questions)
+            <button type="button" id="open-dossier-btn" class="quiz-link-btn">
+              ${SITE_CONFIG.hud.dossierButton} (3 sections)
             </button>
-            <div class="recap-grid" aria-label="Career summary">
+            <div class="recap-grid" aria-label="Résumé du métier">
               ${recapMarkup}
             </div>
           </div>
@@ -148,7 +177,7 @@ function mountCabOverlay(hud: HudController): void {
         style="left: ${spot.x}%; top: ${spot.y}%;"
         data-title="${spot.label}"
         data-fact="${spot.description}"
-        aria-label="${spot.label}: ${spot.description}"
+        aria-label="${spot.label} : ${spot.description}"
       >
         <span class="hotspot-ring" aria-hidden="true"></span>
         <span class="hotspot-core" aria-hidden="true"></span>
@@ -161,16 +190,16 @@ function mountCabOverlay(hud: HudController): void {
   cabEl.innerHTML = `
     ${mediaHtml}
     <div class="cab-ui-hud">
-      <!-- Co-Pilot Robot Assistant Tip Bubble -->
-      <div class="robot-tip-bubble" role="note" aria-label="Co-pilot robot tip">
+      <!-- Bulle du robot co-pilote -->
+      <div class="robot-tip-bubble" role="note" aria-label="Conseil du robot assistant">
         <span class="robot-blink-eye" aria-hidden="true"></span>
         <span>${cabMedia.robotTip}</span>
       </div>
 
-      <!-- Left Holographic Telemetry UI -->
+      <!-- Télémétrie holographique gauche -->
       <div class="cab-hud-panel cab-hud-left">
         <div class="cab-hud-block">
-          <span class="cab-hud-tag">WATER PRESSURE</span>
+          <span class="cab-hud-tag">PRESSION EAU</span>
           <strong id="cab-ui-pressure-val" class="cab-hud-val">11.8 ATM</strong>
           <div class="cab-bar-track" aria-hidden="true">
             <div id="cab-ui-pressure-bar" class="cab-bar-fill"></div>
@@ -178,19 +207,19 @@ function mountCabOverlay(hud: HudController): void {
         </div>
         <div class="cab-hud-row">
           <div>
-            <span class="cab-hud-tag">DEPTH</span>
+            <span class="cab-hud-tag">PROFONDEUR</span>
             <strong id="cab-ui-depth-val" class="cab-hud-sub">108m</strong>
           </div>
           <div>
-            <span class="cab-hud-tag">HULL INTEGRITY</span>
-            <div class="hull-segments" aria-label="Hull integrity 100 percent">
+            <span class="cab-hud-tag">INTÉGRITÉ COQUE</span>
+            <div class="hull-segments" aria-label="Intégrité de la coque 100 pour cent">
               <i></i><i></i><i></i><i></i><i></i><i></i>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- Right Holographic Sonar & Speed UI -->
+      <!-- Sonar & vitesse holographique droite -->
       <div class="cab-hud-panel cab-hud-right">
         <div class="sonar-radar" aria-hidden="true">
           <div class="sonar-ring r1"></div>
@@ -200,10 +229,10 @@ function mountCabOverlay(hud: HudController): void {
           <span class="sonar-blip b2"></span>
         </div>
         <div class="cab-sonar-stats">
-          <span class="cab-hud-tag">SONAR // 4KM</span>
+          <span class="cab-hud-tag">SONAR // 4 KM</span>
           <strong id="cab-ui-speed-val" class="cab-hud-val">158 km/h</strong>
           <div class="cab-throttle-mini">
-            <span class="cab-hud-tag">THROTTLE</span>
+            <span class="cab-hud-tag">VITESSE</span>
             <div class="throttle-lever-track" aria-hidden="true">
               <div id="cab-ui-throttle-lever" class="throttle-lever-arm"></div>
             </div>
@@ -242,11 +271,64 @@ function renderQuizQuestions(): void {
     .join('');
 }
 
+function renderDossierModal(): void {
+  const tabsHost = document.getElementById('dossier-tabs-host');
+  const contentHost = document.getElementById('dossier-content-host');
+  if (!tabsHost || !contentHost) return;
+
+  tabsHost.innerHTML = SITE_CONFIG.dossierSections
+    .map(
+      (sec, idx) => `
+      <button
+        type="button"
+        class="dossier-tab-btn ${idx === 0 ? 'is-active' : ''}"
+        role="tab"
+        aria-selected="${idx === 0 ? 'true' : 'false'}"
+        data-dossier-tab="${idx}"
+      >
+        ${sec.tabLabel}
+      </button>
+    `
+    )
+    .join('');
+
+  contentHost.innerHTML = SITE_CONFIG.dossierSections
+    .map(
+      (sec, idx) => `
+      <section
+        class="dossier-panel ${idx === 0 ? 'is-active' : ''}"
+        role="tabpanel"
+        data-dossier-panel="${idx}"
+        ${idx === 0 ? '' : 'hidden'}
+      >
+        <h3 class="dossier-section-title">${sec.title}</h3>
+        ${sec.blocks
+          .map(
+            (b) => `
+          <div class="dossier-block">
+            ${b.heading ? `<h4>${b.heading}</h4>` : ''}
+            ${(b.paragraphs || []).map((p) => `<p>${p}</p>`).join('')}
+            ${
+              b.bullets && b.bullets.length > 0
+                ? `<ul>${b.bullets.map((li) => `<li>${li}</li>`).join('')}</ul>`
+                : ''
+            }
+          </div>
+        `
+          )
+          .join('')}
+      </section>
+    `
+    )
+    .join('');
+}
+
 async function bootstrap(): Promise<void> {
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   renderChapterSections();
   renderQuizQuestions();
+  renderDossierModal();
 
   const videoCanvas = document.getElementById('video-canvas') as HTMLCanvasElement;
   const fxCanvasEl = document.getElementById('fx-canvas') as HTMLCanvasElement;
@@ -284,7 +366,6 @@ async function bootstrap(): Promise<void> {
     { passive: true }
   );
 
-  // Train Headlight Loader tied to initial chapter preload progress
   const loaderEl = document.getElementById('loader');
   const progressFill = document.getElementById('loader-progress-fill');
   const pctEl = document.getElementById('loader-pct');
@@ -294,7 +375,6 @@ async function bootstrap(): Promise<void> {
     if (pctEl) pctEl.textContent = `${pct}%`;
   });
 
-  // Render initial frame 0 before revealing stage
   scrubber.render(0, SITE_CONFIG.chapters[0].focalX, 1, 0);
 
   if (loaderEl) {
@@ -315,7 +395,6 @@ async function bootstrap(): Promise<void> {
     () => timeline.scrollToTop()
   );
 
-  // Keyboard chapter navigation (ArrowRight/Left & PageUp/PageDown)
   document.addEventListener('keydown', (e) => {
     const active = document.activeElement as HTMLElement | null;
     if (active?.closest('input, textarea, select')) return;

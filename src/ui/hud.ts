@@ -1,5 +1,5 @@
 /**
- * HUD CONTROLLER, INTERACTIVE HOTSPOTS, QUIZ & CONCEPT FILM MODAL
+ * CONTRÔLEUR HUD, POINTS INTERACTIFS, QUIZ MÉTIER & MODALES (DOSSIER / FILM)
  * ---------------------------------------------------------------------------
  */
 
@@ -44,6 +44,7 @@ export class HudController {
     this.bindSoundToggle();
     this.bindVideoModal();
     this.bindQuizModal();
+    this.bindDossierModal();
     this.bindDismissTooltip();
     this.setActiveChapter(0);
   }
@@ -64,7 +65,7 @@ export class HudController {
           type="button"
           class="route-node"
           data-chapter-jump="${ch.index}"
-          aria-label="Jump to ${ch.label}"
+          aria-label="Aller à ${ch.label}"
         >
           <span class="route-dot" aria-hidden="true"></span>
           <span class="route-label">${ch.label}</span>
@@ -136,10 +137,10 @@ export class HudController {
     if (this.throttleStateEl) {
       const mode =
         !isStarted || speed < 8
-          ? 'IDLE'
+          ? 'ARRÊT'
           : velocityNorm > 0.45 || speed >= 158
-          ? 'FULL'
-          : 'CRUISE';
+          ? 'RAPIDE'
+          : 'CROISIÈRE';
       this.throttleStateEl.textContent = mode;
     }
     if (this.throttleBarEl) {
@@ -167,7 +168,7 @@ export class HudController {
         style="left: ${spot.x}%; top: ${spot.y}%;"
         data-title="${spot.label}"
         data-fact="${spot.description}"
-        aria-label="${spot.label}: ${spot.description}"
+        aria-label="${spot.label} : ${spot.description}"
       >
         <span class="hotspot-ring" aria-hidden="true"></span>
         <span class="hotspot-core" aria-hidden="true"></span>
@@ -241,7 +242,7 @@ export class HudController {
   private bindArrivalControls(): void {
     const ctaBtn = document.getElementById('cta-training-btn');
     const replayBtn = document.getElementById('replay-journey-btn');
-    const quizTriggerBtn = document.getElementById('open-quiz-btn');
+    const dossierBtn = document.getElementById('open-dossier-btn');
 
     if (ctaBtn && !this.reducedMotion) {
       ctaBtn.addEventListener('mousemove', (e) => {
@@ -256,9 +257,16 @@ export class HudController {
     }
 
     ctaBtn?.addEventListener('click', () => this.openQuizModal());
-    quizTriggerBtn?.addEventListener('click', () => this.openQuizModal());
+    dossierBtn?.addEventListener('click', () => this.openDossierModal(0));
     replayBtn?.addEventListener('click', () => {
       if (this.onReplay) this.onReplay();
+    });
+
+    document.querySelectorAll<HTMLElement>('[data-open-dossier]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.dataset.openDossier || 0);
+        this.openDossierModal(idx);
+      });
     });
   }
 
@@ -307,21 +315,76 @@ export class HudController {
           this.fxCanvas.emitCelebrationBurst();
           resultEl.innerHTML = `
             <div class="cadet-pass-card">
-              <span class="pass-badge">APPRENTICE DRIVER PASS // VERIFIED</span>
-              <strong>3/3 Checks Passed — Cleared for Simulator Bay 04</strong>
-              <p>Pressure, Glow Zone composure, and 300-hour certification confirmed.</p>
+              <span class="pass-badge">BADGE APPRENTI CONDUCTEUR // VALIDÉ</span>
+              <strong>3/3 réponses justes — Prêt pour le simulateur !</strong>
+              <p>Complémentarité humain/IA, méthode vérifier–surveiller–réagir et formation exigeante confirmées.</p>
             </div>
           `;
         } else {
           resultEl.innerHTML = `
             <div class="cadet-pass-card is-retry">
-              <strong>${score}/3 Checks Passed</strong>
-              <p>Hint: Drivers monitor water pressure &amp; sonar readings, keep steady throttle watch in the Glow Zone, and complete 300 hours + hull certification.</p>
+              <strong>${score}/3 réponses justes</strong>
+              <p>Indice : l'humain s'adapte à l'imprévu, sa journée repose sur vérifier–surveiller–réagir et la formation associe études techniques, simulateur, secours et contrôles médicaux.</p>
             </div>
           `;
         }
       });
     }
+  }
+
+  private openDossierModal(tabIndex = 0): void {
+    const modal = document.getElementById('dossier-modal');
+    const closeBtn = document.getElementById('close-dossier-modal');
+    if (!modal) return;
+    this.selectDossierTab(tabIndex);
+    modal.classList.add('is-open');
+    modal.setAttribute('aria-hidden', 'false');
+    closeBtn?.focus();
+  }
+
+  private selectDossierTab(tabIndex: number): void {
+    const tabs = document.querySelectorAll<HTMLElement>('[data-dossier-tab]');
+    const panels = document.querySelectorAll<HTMLElement>('[data-dossier-panel]');
+    tabs.forEach((tab, idx) => {
+      const active = idx === tabIndex;
+      tab.classList.toggle('is-active', active);
+      tab.setAttribute('aria-selected', String(active));
+    });
+    panels.forEach((panel, idx) => {
+      const active = idx === tabIndex;
+      panel.classList.toggle('is-active', active);
+      if (active) {
+        panel.removeAttribute('hidden');
+      } else {
+        panel.setAttribute('hidden', '');
+      }
+    });
+  }
+
+  private bindDossierModal(): void {
+    const modal = document.getElementById('dossier-modal');
+    const closeBtn = document.getElementById('close-dossier-modal');
+    const tabsHost = document.getElementById('dossier-tabs-host');
+    if (!modal) return;
+
+    const closeModal = () => {
+      modal.classList.remove('is-open');
+      modal.setAttribute('aria-hidden', 'true');
+    };
+
+    tabsHost?.addEventListener('click', (e) => {
+      const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-dossier-tab]');
+      if (!btn) return;
+      this.selectDossierTab(Number(btn.dataset.dossierTab));
+    });
+
+    closeBtn?.addEventListener('click', closeModal);
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) closeModal();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && modal.classList.contains('is-open')) closeModal();
+    });
   }
 
   private bindVideoModal(): void {
